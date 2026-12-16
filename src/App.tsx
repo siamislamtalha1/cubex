@@ -7,15 +7,18 @@ type Solve={time:number;penalty:'none'|'+2'|'DNF';scramble:string;date:number;mo
 const read=(k:string,d:any)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch{return d}};
 const fmt=(ms:number)=>{const t=Math.max(0,ms);const m=Math.floor(t/60000),s=Math.floor(t/1000)%60,mm=Math.floor(t)%1000;return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(mm).padStart(3,'0')}`};
 export default function App(){
- const [cube,setCube]=useState<CubeState>(solvedState()),[moves,setMoves]=useState<Move[]>([]),[history,setHistory]=useState<Move[][]>([]),[future,setFuture]=useState<Move[][]>([]);
- const [scramble,setScramble]=useState<Move[]>([]),[solution,setSolution]=useState<Move[]>([]),[queue,setQueue]=useState<Move[]>([]),[active,setActive]=useState<Move|null>(null);
- const [timer,setTimer]=useState(0),[running,setRunning]=useState(false),[started,setStarted]=useState(false),[mode,setMode]=useState<'speed'|'practice'>('speed');
+ const [cube,setCube]=useState<CubeState>(()=>read('cube-state',solvedState())),[moves,setMoves]=useState<Move[]>(()=>read('cube-moves',[])),[history,setHistory]=useState<Move[][]>(()=>read('cube-undo-history',[])),[future,setFuture]=useState<Move[][]>(()=>read('cube-redo-history',[]));
+ const [scramble,setScramble]=useState<Move[]>(()=>read('cube-scramble',[])),[solution,setSolution]=useState<Move[]>(()=>read('cube-solution',[])),[queue,setQueue]=useState<Move[]>([]),[active,setActive]=useState<Move|null>(null);
+ const [timer,setTimer]=useState(0),[running,setRunning]=useState(false),[started,setStarted]=useState(false),[mode,setMode]=useState<'speed'|'practice'>(()=>read('cube-mode','speed'));
  const [solves,setSolves]=useState<Solve[]>(()=>read('cube-solves',[])),[dark,setDark]=useState(()=>read('cube-dark',false)),[showSettings,setShowSettings]=useState(false),[showHistory,setShowHistory]=useState(false),[showKeys,setShowKeys]=useState(false);
- const [speed,setSpeed]=useState(1),[gap,setGap]=useState(.08),[size,setSize]=useState(1),[sound,setSound]=useState(false),[notation,setNotation]=useState(true),[solverBusy,setSolverBusy]=useState(false),[solverError,setSolverError]=useState('');
+ const [speed,setSpeed]=useState(()=>read('cube-setting-speed',1)),[gap,setGap]=useState(()=>read('cube-setting-gap',.08)),[size,setSize]=useState(()=>read('cube-setting-size',1)),[sound,setSound]=useState(()=>read('cube-setting-sound',false)),[notation,setNotation]=useState(()=>read('cube-setting-notation',true)),[solverBusy,setSolverBusy]=useState(false),[solverError,setSolverError]=useState('');
  const startRef=useRef(0),elapsedRef=useRef(0),queueRef=useRef<Move[]>([]),cubeRef=useRef(cube),timerRef=useRef<number>(0),activeRef=useRef(false);
  useEffect(()=>{cubeRef.current=cube},[cube]);
- useEffect(()=>{localStorage.setItem('cube-solves',JSON.stringify(solves));},[solves]);
- useEffect(()=>{localStorage.setItem('cube-dark',JSON.stringify(dark));},[dark]);
+ useEffect(()=>{
+  // All game data is scoped to this browser profile; visitors never share state.
+  const data:Record<string,unknown>={'cube-state':cube,'cube-moves':moves,'cube-undo-history':history,'cube-redo-history':future,'cube-scramble':scramble,'cube-solution':solution,'cube-solves':solves,'cube-dark':dark,'cube-mode':mode,'cube-setting-speed':speed,'cube-setting-gap':gap,'cube-setting-size':size,'cube-setting-sound':sound,'cube-setting-notation':notation};
+  try{for(const [key,value] of Object.entries(data))localStorage.setItem(key,JSON.stringify(value));}catch(error){console.warn('Could not persist cube session in this browser:',error);}
+ },[cube,moves,history,future,scramble,solution,solves,dark,mode,speed,gap,size,sound,notation]);
  useEffect(()=>{if(!running)return;const tick=()=>setTimer(elapsedRef.current+performance.now()-startRef.current);timerRef.current=requestAnimationFrame(tick);return()=>cancelAnimationFrame(timerRef.current)},[running]);
  const commit=(m:Move)=>{setHistory(h=>[...h,moves]);setFuture([]);setCube(s=>applyMove(s,m));setMoves(v=>[...v,m]);};
  const enqueue=(m:Move)=>{queueRef.current=[...queueRef.current,m];setQueue([...queueRef.current]);if(!activeRef.current)nextMove();};
